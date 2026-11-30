@@ -1,308 +1,431 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Webcam Preview</title>
-    <style>
-        body {
-            font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
-            text-align: center;
-            background: #000000;
-            margin: 0;
-            padding: 20px;
-        }
-
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            background: #252525;
-            border-radius: 20px;
-            padding: 20px;
-            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
-        }
-
-        h1 {
-            font-size: 1.8rem;
-            margin-bottom: 1rem;
-            color: #ffffff;
-        }
-
-        /* Video wrapper - allows scrolling when zoomed */
-        .video-wrapper {
-            overflow: auto;
-            text-align: center;
-            background: #3c3c3c;
-            border-radius: 16px;
-            margin: 20px 0;
-            padding: 10px;
-            min-height: 300px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-
-        video {
-            display: block;
-            width: 500px;          /* Base width - adjust as needed */
-            height: auto;
-            background: black;
-            border-radius: 0px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-            transition: transform 0.1s ease;
-            transform-origin: center center;
-        }
-
-        /* Controls panel */
-        .controls {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 20px;
-            margin: 20px 0 10px;
-            align-items: flex-end;
-        }
-
-        .control-group {
-            background: #3c3c3c;
-            padding: 12px 18px;
-            border-radius: 16px;
-            display: inline-flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 8px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-        }
-
-        .control-group label {
-            font-weight: 600;
-            font-size: 0.9rem;
-            color: #ffffff;
-        }
-
-        input, button {
-            font-size: 1rem;
-            padding: 8px 16px;
-            border-radius: 40px;
-            border: 1px solid #3c3c3c;
-            background: #252525;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        input {
-            width: 100px;
-            text-align: center;
-            color:#fff;
-        }
-
-        button {
-            background: #00ac2e;
-            color: #ffffff;
-            border: none;
-            font-weight: 500;
-        }
-
-        button:hover {
-            background: #00691c;
-            transform: scale(1.02);
-        }
-
-        button:active {
-            transform: scale(0.98);
-        }
-
-        #pauseBtn {
-            background: #ff7700;
-        }
-        #pauseBtn:hover {
-            background: #923a00;
-        }
-
-        #screenshotBtn {
-            background: #00da9c;
-        }
-        #screenshotBtn:hover {
-            background: #009369;
-        }
-
-        .status {
-            margin-top: 15px;
-            font-size: 0.9rem;
-            color: #959595;
-        }
-
-        @media (max-width: 700px) {
-            video {
-                width: 90%;
-            }
-            .control-group {
-                padding: 8px 12px;
-            }
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101214">
+  <title>Camera Preview</title>
+  <style id="appStyles">
+    :root { color-scheme: dark; font-family: "Segoe UI", system-ui, sans-serif; color: #f5f7f8; background: #101214; }
+    * { box-sizing: border-box; }
+    html, body, #home { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    [hidden] { display: none !important; }
+    button, input { font: inherit; }
+    button { color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+    button:focus-visible, input:focus-visible, #viewport:focus-visible { outline: 2px solid #b8efb1; outline-offset: 4px; }
+    .icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .app { position: relative; width: 100%; height: 100%; overflow: hidden; background: #101214; isolation: isolate; }
+    #viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+    #viewport.draggable { cursor: grab; }
+    #viewport.dragging { cursor: grabbing; }
+    #image { position: absolute; left: 50%; top: 50%; transform-origin: center; pointer-events: none; }
+    #video, #frozenFrame { display: block; width: 100%; height: 100%; object-fit: contain; }
+    #frozenFrame { position: absolute; inset: 0; }
+    .topbar { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: max(22px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 40px max(24px, env(safe-area-inset-left)); background: linear-gradient(#0008, transparent); pointer-events: none; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 1rem; font-weight: 600; text-shadow: 0 1px 6px #000; }
+    .brand .icon { color: #b8efb1; }
+    .state { display: flex; align-items: center; gap: 7px; margin-left: 7px; padding: 5px 9px; border: 1px solid #ffffff24; border-radius: 6px; background: #141719b3; font-size: .75rem; font-weight: 600; letter-spacing: .07em; }
+    .state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #899095; }
+    .app[data-state="live"] .state::before { background: #b8efb1; box-shadow: 0 0 9px #b8efb155; }
+    .app[data-state="paused"] .state::before { background: #ffce84; }
+    .utilities { display: flex; gap: 8px; pointer-events: auto; }
+    .glass { background: #1b1e21d9; border: 1px solid #ffffff24; box-shadow: 0 4px 24px #0003; backdrop-filter: blur(16px); }
+    .utility { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; }
+    button:not(:disabled):hover { filter: brightness(1.22); }
+    button:not(:disabled):active { transform: translateY(1px); }
+    .bottom-shade { position: absolute; inset: auto 0 0; height: 140px; background: linear-gradient(transparent, #0007); pointer-events: none; }
+    .view-info { position: absolute; left: max(24px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom)); pointer-events: none; text-shadow: 0 1px 6px #000; }
+    #resolution { font-size: .875rem; font-variant-numeric: tabular-nums; }
+    #viewHint { margin-top: 7px; color: #c2c8cd; font-size: .8125rem; }
+    .controls { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; }
+    .control { height: 58px; min-width: 58px; display: flex; align-items: center; justify-content: center; gap: 9px; border-radius: 18px; padding: 0 18px; font-size: .875rem; font-weight: 600; }
+    #screenshotBtn { background: #b8efb1; color: #15211a; border: 1px solid #d1ffca; box-shadow: 0 4px 24px #0003; }
+    #pauseBtn[aria-pressed="true"] { color: #ffce84; border-color: #ffce8466; }
+    #zoomBtn[aria-expanded="true"] { border-color: #b8efb1; }
+    #zoomValue { min-width: 39px; font-variant-numeric: tabular-nums; }
+    .zoom-panel { position: absolute; right: 0; bottom: 72px; width: 290px; max-width: calc(100vw - 32px); padding: 20px; border-radius: 18px; }
+    .zoom-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+    .zoom-heading label { font-size: .9375rem; font-weight: 600; }
+    .zoom-number { display: flex; align-items: center; gap: 5px; font-size: .875rem; }
+    #zoomInput { width: 65px; padding: 6px 5px; border-radius: 6px; border: 1px solid #ffffff30; background: #101214; color: inherit; text-align: center; }
+    #zoomRange { display: block; width: 100%; accent-color: #b8efb1; cursor: pointer; }
+    .range-labels { display: flex; justify-content: space-between; margin-top: 8px; font-size: .75rem; color: #afb6bb; }
+    #resetZoom { width: 100%; margin-top: 18px; padding: 9px; border-radius: 8px; border: 1px solid #ffffff26; background: #ffffff08; font-size: .875rem; }
+    .zoom-panel p { margin: 12px 0 0; font-size: .8125rem; color: #afb6bb; line-height: 1.5; }
+    .message { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(390px, calc(100% - 40px)); text-align: center; }
+    .message-icon { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 22px; background: #1d2325; border: 1px solid #ffffff15; border-radius: 20px; color: #b8efb1; }
+    .message-icon .icon { width: 28px; height: 28px; }
+    .message h1, .away h1 { font-size: 1.375rem; letter-spacing: -.025em; font-weight: 600; margin: 0 0 10px; }
+    .message p, .away p { color: #afb6bb; font-size: .9375rem; line-height: 1.65; margin: 0; }
+    .retry { background: #b8efb1; color: #15211a; border: 0; padding: 12px 20px; border-radius: 12px; font-weight: 600; margin-top: 22px; }
+    .toast { position: absolute; left: 50%; top: 90px; transform: translateX(-50%); border-radius: 12px; padding: 12px 18px; font-size: .875rem; text-align: center; width: max-content; max-width: calc(100% - 32px); pointer-events: none; }
+    #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+    .away { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; }
+    @media (max-width: 600px), (max-height: 400px) {
+      .topbar { padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 28px max(16px, env(safe-area-inset-left)); }
+      .brand { font-size: .9375rem; gap: 7px; }
+      .brand > .icon { display: none; }
+      .controls { right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); gap: 8px; }
+      .control { height: 52px; min-width: 52px; padding: 0 14px; border-radius: 16px; }
+      .control-label { display: none; }
+      .view-info { left: 16px; bottom: 20px; }
+      #viewHint { display: none; }
+      #resolution { max-width: 100px; font-size: .75rem; }
+      .utility { width: 38px; height: 38px; }
+      .zoom-panel { bottom: 64px; }
+    }
+  </style>
 </head>
 <body>
-<div class="container">
-    <h1>Webcam Preview</h1>
-
-    <div class="video-wrapper">
-        <video id="video" autoplay playsinline muted></video>
-    </div>
-
-    <div class="controls">
-        <div class="control-group">
-            <label>Zoom (Percent)</label>
-            <input type="number" id="zoomInput" value="100" step="10" min="10">
+  <div id="away" class="away" hidden>
+    <div><h1>Your camera is in the floating window</h1><p>Keep it in view while you use other apps.</p><button id="returnBtn" class="retry">Bring camera back</button></div>
+  </div>
+  <div id="home">
+    <main id="app" class="app" data-state="starting" aria-label="Camera preview">
+      <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+        <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7.5 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.5z"/><circle cx="12" cy="13.5" r="4"/></symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></symbol>
+        <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5M7.5 10.5h6M10.5 7.5v6"/></symbol>
+        <symbol id="i-pip" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></symbol>
+        <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></symbol>
+      </defs></svg>
+      <div id="viewport" tabindex="0" aria-label="Camera image. When zoomed, drag or use arrow keys to reposition. Double-click to fit.">
+        <div id="image" hidden><video id="video" autoplay playsinline muted aria-label="Live camera feed"></video><canvas id="frozenFrame" hidden aria-label="Paused camera frame"></canvas></div>
+      </div>
+      <header class="topbar">
+        <div class="brand"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Camera <span id="stateLabel" class="state" role="status">STARTING</span></div>
+        <div class="utilities">
+          <button id="pipBtn" class="utility glass" title="Open floating window" aria-label="Open floating window" aria-pressed="false" disabled><svg class="icon" aria-hidden="true"><use href="#i-pip"/></svg></button>
+          <button id="fullscreenBtn" class="utility glass" title="Enter fullscreen" aria-label="Enter fullscreen" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-fullscreen"/></svg></button>
         </div>
-        <div class="control-group">
-            <label>Pause Video</label>
-            <button id="pauseBtn">Pause</button>
-        </div>
-        <div class="control-group">
-            <label>Take Screenshot</label>
-            <button id="screenshotBtn">Download</button>
-        </div>
-    </div>
+      </header>
+      <div id="cameraMessage" class="message" role="status">
+        <div class="message-icon"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg></div>
+        <h1 id="messageTitle">Opening your camera</h1>
+        <p id="messageText">Allow camera access in your browser to start your preview.</p>
+        <button id="startBtn" class="retry" hidden>Try again</button>
+      </div>
+      <div class="bottom-shade"></div>
+      <div class="view-info"><div id="resolution">Waiting for camera</div><div id="viewHint">Fit to window · Original aspect ratio</div></div>
+      <div class="controls" role="group" aria-label="Camera controls">
+        <button id="screenshotBtn" class="control" title="Take picture (S). Downloads the full camera frame as PNG." aria-label="Take picture" disabled><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg><span class="control-label">Take picture</span></button>
+        <button id="pauseBtn" class="control glass" title="Pause preview (Space)" aria-label="Pause preview" aria-pressed="false" disabled><svg class="icon" aria-hidden="true"><use id="pauseIcon" href="#i-pause"/></svg><span id="pauseLabel" class="control-label">Pause</span></button>
+        <button id="zoomBtn" class="control glass" title="Set zoom (Z)" aria-label="Set zoom" aria-controls="zoomPanel" aria-expanded="false" disabled><svg class="icon" aria-hidden="true"><use href="#i-zoom"/></svg><span id="zoomValue">100%</span></button>
+        <section id="zoomPanel" class="zoom-panel glass" aria-label="Zoom settings" hidden>
+          <div class="zoom-heading"><label for="zoomInput">Preview zoom</label><div class="zoom-number"><input id="zoomInput" type="number" min="25" max="400" step="1" value="100" aria-label="Zoom percent"><span>%</span></div></div>
+          <input id="zoomRange" type="range" min="25" max="400" step="1" value="100" aria-label="Preview zoom percent">
+          <div class="range-labels"><span>25%</span><span>400%</span></div>
+          <button id="resetZoom">Fit to window · 100%</button>
+          <p>Drag the image at any zoom other than 100%. Double-click the preview to reset.</p>
+        </section>
+      </div>
+      <div id="toast" class="toast glass" role="status" hidden></div>
+      <div id="flash"></div>
+    </main>
+  </div>
+  <script>
+    'use strict';
+    const $ = (id) => document.getElementById(id);
+    // Keep references because the entire app can move to a Document PiP window.
+    const app = $('app'), home = $('home'), away = $('away');
+    const video = $('video'), viewport = $('viewport'), image = $('image'), frozen = $('frozenFrame');
+    const cameraMessage = $('cameraMessage'), startBtn = $('startBtn');
+    const screenshotBtn = $('screenshotBtn'), pauseBtn = $('pauseBtn'), zoomBtn = $('zoomBtn');
+    const zoomPanel = $('zoomPanel'), zoomInput = $('zoomInput'), zoomRange = $('zoomRange');
+    const pipBtn = $('pipBtn'), fullscreenBtn = $('fullscreenBtn');
+    const stateLabel = $('stateLabel'), resolution = $('resolution'), viewHint = $('viewHint');
+    const pauseIcon = $('pauseIcon'), pauseLabel = $('pauseLabel'), zoomValue = $('zoomValue');
+    const messageTitle = $('messageTitle'), messageText = $('messageText'), toast = $('toast'), flash = $('flash');
+    let stream = null, starting = false, paused = false, zoom = 100, pan = { x: 0, y: 0 };
+    let drag = null, pipWindow = null, toastTimer, resumePending = false;
+    const supportsDocumentPip = 'documentPictureInPicture' in window;
+    const supportsVideoPip = Boolean(document.pictureInPictureEnabled && video.requestPictureInPicture);
+    const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 
-    <div class="status" id="statusMsg">
-        Click "Start" to prompt camera access in your browser.
-    </div>
-    <button id="startBtn" style="margin-top: 10px;">Start</button>
-</div>
-
-<script>
-    // DOM elements
-    const video = document.getElementById('video');
-    const startBtn = document.getElementById('startBtn');
-    const pauseBtn = document.getElementById('pauseBtn');
-    const screenshotBtn = document.getElementById('screenshotBtn');
-    const zoomInput = document.getElementById('zoomInput');
-    const statusDiv = document.getElementById('statusMsg');
-
-    let currentStream = null;      // Keep reference to the media stream
-    let isPaused = false;
-
-    // --- Helper: update zoom scale based on input value ---
-    function updateZoom() {
-        let percent = parseFloat(zoomInput.value);
-        if (isNaN(percent)) percent = 100;
-        percent = Math.min(Math.max(percent, 10), 500); // limit between 10% and 500%
-        const scale = percent / 100;
-        video.style.transform = `scale(${scale})`;
-        zoomInput.value = percent;   // normalize displayed value
+    function notify(message) {
+      clearTimeout(toastTimer);
+      toast.textContent = message;
+      toast.hidden = false;
+      toastTimer = setTimeout(() => { toast.hidden = true; }, 3500);
     }
 
-    // --- Start camera (request permission & display feed) ---
+    function setState(state) {
+      app.dataset.state = state;
+      stateLabel.textContent = state.toUpperCase();
+    }
+
+    function setReady(ready) {
+      screenshotBtn.disabled = pauseBtn.disabled = zoomBtn.disabled = !ready;
+      pipBtn.disabled = !ready || !(supportsDocumentPip || supportsVideoPip);
+      if (!(supportsDocumentPip || supportsVideoPip)) {
+        pipBtn.title = 'Floating windows are not supported in this browser';
+        pipBtn.setAttribute('aria-label', pipBtn.title);
+      }
+    }
+
+    function layout() {
+      if (!video.videoWidth || !video.videoHeight) return;
+      const width = viewport.clientWidth, height = viewport.clientHeight;
+      const fit = Math.min(width / video.videoWidth, height / video.videoHeight);
+      const imageWidth = video.videoWidth * fit, imageHeight = video.videoHeight * fit;
+      if (zoom === 100) pan = { x: 0, y: 0 };
+      // Leave a reachable edge when panning, including at zoom levels below 100%.
+      const limitX = Math.max(0, (width + imageWidth * zoom / 100) / 2 - 48);
+      const limitY = Math.max(0, (height + imageHeight * zoom / 100) / 2 - 48);
+      pan.x = clamp(pan.x, -limitX, limitX);
+      pan.y = clamp(pan.y, -limitY, limitY);
+      image.style.width = `${imageWidth}px`;
+      image.style.height = `${imageHeight}px`;
+      image.style.transform = `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px)) scale(${zoom / 100})`;
+      viewport.classList.toggle('draggable', zoom !== 100);
+      resolution.textContent = `${video.videoWidth} × ${video.videoHeight}`;
+      viewHint.textContent = zoom === 100 ? 'Fit to window · Original aspect ratio' : `${zoom}% zoom · Drag to reposition`;
+    }
+
+    function setZoom(value) {
+      const next = Number(value);
+      zoom = clamp(Number.isFinite(next) && value !== '' ? Math.round(next) : 100, 25, 400);
+      zoomRange.value = zoomInput.value = zoom;
+      zoomValue.textContent = `${zoom}%`;
+      layout();
+    }
+
+    function setZoomOpen(open) {
+      zoomPanel.hidden = !open;
+      zoomBtn.setAttribute('aria-expanded', String(open));
+    }
+
+    function stopStream() {
+      if (stream) stream.getTracks().forEach(track => track.stop());
+      stream = null;
+      video.srcObject = null;
+      paused = false;
+      frozen.hidden = true;
+      image.hidden = true;
+      pauseIcon.setAttribute('href', '#i-pause');
+      pauseLabel.textContent = 'Pause';
+      pauseBtn.setAttribute('aria-pressed', 'false');
+      pauseBtn.setAttribute('aria-label', 'Pause preview');
+      pauseBtn.title = 'Pause preview (Space)';
+      setZoomOpen(false);
+      setReady(false);
+    }
+
+    function showError(title, message) {
+      stopStream();
+      setState('offline');
+      cameraMessage.hidden = false;
+      messageTitle.textContent = title;
+      messageText.textContent = message;
+      startBtn.hidden = false;
+      resolution.textContent = 'Camera unavailable';
+    }
+
     async function startCamera() {
-        // Stop any existing stream to avoid multiple feeds
-        if (currentStream) {
-            stopCameraTracks();
+      if (starting) return;
+      starting = true;
+      stopStream();
+      startBtn.hidden = true;
+      cameraMessage.hidden = false;
+      setState('starting');
+      messageTitle.textContent = 'Opening your camera';
+      messageText.textContent = 'Allow camera access in your browser to start your preview.';
+      try {
+        if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+          showError('A secure connection is needed', 'Open this page over HTTPS or localhost so your browser can access the camera.');
+          return;
         }
-
-        try {
-            statusDiv.textContent = 'Requesting camera access...';
-            const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-            currentStream = stream;
-            video.srcObject = stream;
-            // Ensure video plays (autoplay might be blocked, but we call play() anyway)
-            await video.play();
-            isPaused = false;
-            pauseBtn.textContent = 'Pause';
-            statusDiv.textContent = 'Camera active - use zoom, pause, or screenshot.';
-            // Reset zoom after new stream (keep previous zoom value)
-            updateZoom();
-        } catch (err) {
-            console.error('Camera error:', err);
-            let errorMsg = 'Could not access camera. ';
-            if (err.name === 'NotAllowedError') errorMsg += 'Permission denied.';
-            else if (err.name === 'NotFoundError') errorMsg += 'No camera found.';
-            else errorMsg += 'Please ensure you are using HTTPS or localhost.';
-            statusDiv.textContent = 'ERROR: ' + errorMsg;
-            video.srcObject = null;
-            currentStream = null;
-        }
+        stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+        stream.getVideoTracks()[0].addEventListener('ended', () => {
+          showError('Camera disconnected', 'Reconnect your camera or check browser permissions, then try again.');
+        }, { once: true });
+        video.srcObject = stream;
+        await video.play();
+        image.hidden = false;
+        cameraMessage.hidden = true;
+        setState('live');
+        setReady(true);
+        layout();
+      } catch (error) {
+        const errors = {
+          NotAllowedError: ['Camera access is blocked', 'Allow camera access in your browser’s site settings, then try again.'],
+          NotFoundError: ['No camera found', 'Connect a camera to your device, then try again.'],
+          NotReadableError: ['Your camera is unavailable', 'Close other apps using your camera and check your device’s camera privacy settings.'],
+          AbortError: ['Camera could not start', 'The camera was interrupted. Please try again.']
+        };
+        const [title, message] = errors[error.name] || ['Could not open the camera', 'Check your camera connection and browser permissions, then try again.'];
+        showError(title, message);
+      } finally { starting = false; }
     }
 
-    // --- Stop all tracks of the current stream ---
-    function stopCameraTracks() {
-        if (currentStream) {
-            currentStream.getTracks().forEach(track => track.stop());
-            currentStream = null;
-        }
-        video.srcObject = null;
-        isPaused = false;
-        pauseBtn.textContent = 'Pause';
-        statusDiv.textContent = 'Camera stopped. Click "Start Camera" to restart.';
+    function drawFrame(canvas) {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
     }
 
-    // --- Pause / Resume the video feed (freeze / unfreeze) ---
-    function togglePause() {
-        if (!currentStream) {
-            statusDiv.textContent = 'No camera active. Start the camera first.';
-            return;
-        }
-        if (isPaused) {
-            video.play();
-            pauseBtn.textContent = 'Pause';
-            statusDiv.textContent = 'Video resumed.';
-        } else {
-            video.pause();
-            pauseBtn.textContent = 'Resume';
-            statusDiv.textContent = 'Video paused - current frame frozen.';
-        }
-        isPaused = !isPaused;
+    async function togglePause() {
+      if (!stream || resumePending) return;
+      if (!paused) {
+        drawFrame(frozen);
+        video.pause();
+        frozen.hidden = false;
+        paused = true;
+      } else {
+        resumePending = true;
+        try { await video.play(); frozen.hidden = true; paused = false; }
+        catch { notify('Could not resume the preview. Please try again.'); }
+        finally { resumePending = false; }
+      }
+      setState(paused ? 'paused' : 'live');
+      pauseBtn.setAttribute('aria-pressed', String(paused));
+      pauseBtn.setAttribute('aria-label', paused ? 'Resume preview' : 'Pause preview');
+      pauseBtn.title = paused ? 'Resume preview (Space)' : 'Pause preview (Space)';
+      pauseLabel.textContent = paused ? 'Resume' : 'Pause';
+      pauseIcon.setAttribute('href', paused ? '#i-play' : '#i-pause');
     }
 
-    // --- Take a screenshot of the current video frame and download it ---
-    function takeScreenshot() {
-        if (!currentStream || video.readyState !== video.HAVE_ENOUGH_DATA) {
-            statusDiv.textContent = 'No camera feed or video not ready.';
-            return;
+    function takePicture() {
+      if (!stream || !video.videoWidth || video.readyState < 2) return;
+      const canvas = document.createElement('canvas');
+      if (paused) {
+        canvas.width = frozen.width;
+        canvas.height = frozen.height;
+        canvas.getContext('2d').drawImage(frozen, 0, 0);
+      } else { drawFrame(canvas); }
+      canvas.toBlob((blob) => {
+        if (!blob) { notify('Could not save the picture. Please try again.'); return; }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `camera-${new Date().toISOString().replace(/[:.]/g, '-')}.png`;
+        // Download from the opener so saving works from Document PiP too.
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        notify('Picture saved · Full resolution');
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          flash.animate([{ opacity: .35 }, { opacity: 0 }], { duration: 220 });
         }
-
-        // Use the actual video dimensions (not the CSS scaled ones)
-        const width = video.videoWidth;
-        const height = video.videoHeight;
-
-        if (width === 0 || height === 0) {
-            statusDiv.textContent = 'Video dimensions not available yet.';
-            return;
-        }
-
-        // Create a canvas with the video's intrinsic size
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(video, 0, 0, width, height);
-
-        // Download as PNG
-        canvas.toBlob((blob) => {
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `screenshot_${new Date().toISOString().slice(0,19)}.png`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            statusDiv.textContent = 'Screenshot saved.';
-        }, 'image/png');
+      }, 'image/png');
     }
 
-    // --- Event listeners ---
+    function setPipActive(active) {
+      pipBtn.setAttribute('aria-pressed', String(active));
+      pipBtn.title = active ? 'Close floating window' : 'Open floating window';
+      pipBtn.setAttribute('aria-label', pipBtn.title);
+    }
+
+    async function togglePip() {
+      try {
+        if (pipWindow) { pipWindow.close(); return; }
+        if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return; }
+        if (supportsDocumentPip) {
+          pipWindow = await window.documentPictureInPicture.requestWindow({ width: 640, height: 440 });
+          const floating = pipWindow;
+          floating.document.title = 'Camera Preview';
+          floating.document.head.appendChild(document.getElementById('appStyles').cloneNode(true));
+          home.hidden = true;
+          away.hidden = false;
+          fullscreenBtn.hidden = true;
+          floating.document.body.appendChild(app);
+          floating.document.addEventListener('keydown', onKeyDown);
+          setPipActive(true);
+          floating.addEventListener('pagehide', () => {
+            home.appendChild(app);
+            home.hidden = false;
+            away.hidden = true;
+            fullscreenBtn.hidden = !document.fullscreenEnabled;
+            pipWindow = null;
+            setPipActive(false);
+            layout();
+            if (!paused && stream) video.play().catch(() => notify('Press Pause, then Resume to restart the preview.'));
+          }, { once: true });
+          layout();
+          // Moving a media element across documents can interrupt playback.
+          if (!paused) await video.play();
+        } else if (supportsVideoPip) {
+          await video.requestPictureInPicture();
+        }
+      } catch (error) {
+        notify(error.name === 'NotAllowedError' ? 'Your browser blocked the floating window. Check site permissions.' : 'Could not open the floating window in this browser.');
+      }
+    }
+
+    async function toggleFullscreen() {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await app.requestFullscreen();
+      } catch { notify('Fullscreen is unavailable in this browser.'); }
+    }
+
+    function onKeyDown(event) {
+      if (event.ctrlKey || event.altKey || event.metaKey || event.target.matches('input, textarea, select, [contenteditable="true"]')) return;
+      if (event.key === 'Escape') { setZoomOpen(false); return; }
+      if (!stream) return;
+      if (event.target.closest('button') && (event.code === 'Space' || event.key === 'Enter')) return;
+      if (event.code === 'Space') { event.preventDefault(); if (!event.repeat) togglePause(); }
+      else if (event.key.toLowerCase() === 's') { if (!event.repeat) takePicture(); }
+      else if (event.key.toLowerCase() === 'z') { if (!event.repeat) setZoomOpen(zoomPanel.hidden); }
+      else if (event.key === '0') setZoom(100);
+      else if (event.key === '+' || event.key === '=') setZoom(zoom + 10);
+      else if (event.key === '-') setZoom(zoom - 10);
+      else if (event.target === viewport && zoom !== 100 && event.key.startsWith('Arrow')) {
+        event.preventDefault();
+        pan.x += event.key === 'ArrowRight' ? 20 : event.key === 'ArrowLeft' ? -20 : 0;
+        pan.y += event.key === 'ArrowDown' ? 20 : event.key === 'ArrowUp' ? -20 : 0;
+        layout();
+      }
+    }
+
+    viewport.addEventListener('pointerdown', (event) => {
+      if (!stream || zoom === 100 || event.button !== 0 || !event.isPrimary) return;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
+      viewport.setPointerCapture(event.pointerId);
+      viewport.classList.add('dragging');
+    });
+    viewport.addEventListener('pointermove', (event) => {
+      if (!drag || drag.id !== event.pointerId) return;
+      pan.x = drag.panX + event.clientX - drag.x;
+      pan.y = drag.panY + event.clientY - drag.y;
+      layout();
+    });
+    function endDrag() { drag = null; viewport.classList.remove('dragging'); }
+    viewport.addEventListener('pointerup', endDrag);
+    viewport.addEventListener('pointercancel', endDrag);
+    viewport.addEventListener('lostpointercapture', endDrag);
+    viewport.addEventListener('dblclick', () => setZoom(100));
+    app.addEventListener('click', (event) => {
+      if (!zoomPanel.contains(event.target) && !zoomBtn.contains(event.target)) setZoomOpen(false);
+    });
     startBtn.addEventListener('click', startCamera);
+    screenshotBtn.addEventListener('click', takePicture);
     pauseBtn.addEventListener('click', togglePause);
-    screenshotBtn.addEventListener('click', takeScreenshot);
-    zoomInput.addEventListener('input', updateZoom);
-
-    // Optional: if user presses Enter in zoom field, update anyway (already on input)
-    // Initial zoom setup (will apply when camera starts)
-    updateZoom();
-
-    // Additional check: if camera is already running when page loads? We'll require user to click Start.
-    // This gives a clear permission prompt and avoids autoplay issues.
-</script>
+    zoomBtn.addEventListener('click', () => setZoomOpen(zoomPanel.hidden));
+    zoomRange.addEventListener('input', () => setZoom(zoomRange.value));
+    zoomInput.addEventListener('change', () => setZoom(zoomInput.value));
+    $('resetZoom').addEventListener('click', () => setZoom(100));
+    pipBtn.addEventListener('click', togglePip);
+    $('returnBtn').addEventListener('click', () => pipWindow?.close());
+    fullscreenBtn.addEventListener('click', toggleFullscreen);
+    fullscreenBtn.hidden = !document.fullscreenEnabled;
+    document.addEventListener('fullscreenchange', () => {
+      const active = Boolean(document.fullscreenElement);
+      fullscreenBtn.title = active ? 'Exit fullscreen' : 'Enter fullscreen';
+      fullscreenBtn.setAttribute('aria-label', fullscreenBtn.title);
+      fullscreenBtn.setAttribute('aria-pressed', String(active));
+    });
+    video.addEventListener('enterpictureinpicture', () => setPipActive(true));
+    video.addEventListener('leavepictureinpicture', () => setPipActive(false));
+    video.addEventListener('resize', layout);
+    new ResizeObserver(layout).observe(viewport);
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pagehide', () => { pipWindow?.close(); stopStream(); });
+    window.addEventListener('pageshow', (event) => { if (event.persisted) startCamera(); });
+    startCamera();
+  </script>
 </body>
 </html>
